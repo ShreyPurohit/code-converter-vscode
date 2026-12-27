@@ -1,5 +1,9 @@
 import * as assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { decodeLinkArguments } from '../support';
 
 /** Checks what only the real editor can show: registration, settings and edits. */
 const CHECKS: [string, () => Promise<void>][] = [
@@ -37,12 +41,25 @@ const CHECKS: [string, () => Promise<void>][] = [
         await vscode.commands.executeCommand('undo');
         assert.equal(document.getText(), before);
     }],
-    ['the Replace link edits the document', async () => {
+    ['the Replace link edits an unsaved document', async () => {
         const { document, position } = await open('return a ¦? 1 : 2;');
-        const link = /\[Replace\]\(command:([\w.-]+)\?([^()\s]*)\)/.exec(await hover(document, position));
-        assert.ok(link);
-        await vscode.commands.executeCommand(link[1], ...JSON.parse(decodeURIComponent(link[2])));
+        await followReplaceLink(document, position);
         assert.match(document.getText(), /^if \(a\) \{/);
+    }],
+    ['the Replace link edits a file on disk', async () => {
+        // Files have escaped characters in their address, unlike unsaved documents.
+        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'code converter 100% '));
+        try {
+            const file = path.join(folder, 'a.ts');
+            fs.writeFileSync(file, 'return a ? 1 : 2;');
+            const document = await vscode.workspace.openTextDocument(file);
+            await vscode.window.showTextDocument(document);
+            await followReplaceLink(document, new vscode.Position(0, 9));
+            assert.match(document.getText(), /^if \(a\) \{/);
+            await vscode.commands.executeCommand('workbench.action.files.revert');
+        } finally {
+            fs.rmSync(folder, { recursive: true, force: true });
+        }
     }],
 ];
 
@@ -72,6 +89,12 @@ async function open(marked: string, options: vscode.TextEditorOptions = {}) {
     const editor = await vscode.window.showTextDocument(document);
     editor.options = options;
     return { document, position: document.positionAt(marked.indexOf('¦')) };
+}
+
+async function followReplaceLink(document: vscode.TextDocument, position: vscode.Position): Promise<void> {
+    const link = /\[Replace\]\(command:([\w.-]+)\?([^()\s]*)\)/.exec(await hover(document, position));
+    assert.ok(link);
+    await vscode.commands.executeCommand(link[1], ...decodeLinkArguments(link[2]));
 }
 
 async function hoverAt(marked: string): Promise<string> {

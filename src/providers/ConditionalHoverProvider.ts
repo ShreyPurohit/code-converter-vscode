@@ -50,8 +50,9 @@ export class ConditionalHoverProvider implements vscode.HoverProvider {
 }
 
 function commandLink(label: string, command: string, args: unknown[]): string {
-    // encodeURIComponent keeps parentheses, and an unmatched one would end the Markdown link.
-    const query = encodeURIComponent(JSON.stringify(args)).replace(/\(/g, '%28').replace(/\)/g, '%29');
+    // VS Code decodes the arguments twice, so encode them twice; otherwise a `%3A` in a path or a `%20` in
+    // code would change. encodeURIComponent keeps parentheses, and an unmatched one would end the link.
+    const query = encodeURIComponent(encodeURIComponent(JSON.stringify(args))).replace(/\(/g, '%28').replace(/\)/g, '%29');
     return `[${label}](command:${command}?${query})`;
 }
 
