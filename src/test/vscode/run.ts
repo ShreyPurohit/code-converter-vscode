@@ -5,7 +5,10 @@ import { runTests } from '@vscode/test-electron';
 
 const ROOT = path.resolve(__dirname, '../../..');
 
-/** Runs the suite in the oldest supported and the current version of VS Code. */
+/**
+ * Runs the suite in the oldest supported and the current version of VS Code.
+ * One at a time: undo is unreliable while two test windows are open.
+ */
 async function main(): Promise<void> {
     const { engines } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     for (const version of [engines.vscode.replace('^', ''), 'stable']) {

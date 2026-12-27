@@ -27,9 +27,7 @@ const CHECKS: [string, () => Promise<void>][] = [
     ['the action edits the document and undo restores it', async () => {
         const { document, position } = await open('{\r\n  return a ¦? 1 : 2;\r\n}', { insertSpaces: true, indentSize: 2 });
         const before = document.getText();
-        const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
-            'vscode.executeCodeActionProvider', document.uri, new vscode.Range(position, position), 'refactor.rewrite'
-        );
+        const actions = await actionsAt(document, position);
         const action = actions.find(({ title }) => title === 'Convert to if-else');
         assert.ok(action?.edit, JSON.stringify(actions.map(({ title }) => title)));
 
@@ -79,6 +77,18 @@ async function open(marked: string, options: vscode.TextEditorOptions = {}) {
 async function hoverAt(marked: string): Promise<string> {
     const { document, position } = await open(marked);
     return hover(document, position);
+}
+
+/** VS Code cancels the request when anything changes meanwhile, so ask again a few times. */
+async function actionsAt(document: vscode.TextDocument, position: vscode.Position, attempts = 5): Promise<vscode.CodeAction[]> {
+    try {
+        return await vscode.commands.executeCommand<vscode.CodeAction[]>(
+            'vscode.executeCodeActionProvider', document.uri, new vscode.Range(position, position), 'refactor.rewrite'
+        );
+    } catch (error) {
+        if (attempts <= 1 || !(error instanceof Error) || error.name !== 'Canceled') { throw error; }
+        return actionsAt(document, position, attempts - 1);
+    }
 }
 
 /** The text of this extension's hover; TypeScript adds its own. */
