@@ -1,0 +1,62 @@
+# Tests a version tag, builds its package and publishes a GitHub Release.
+# It does not publish to the VS Code Marketplace or Open VSX.
+#
+# Runs when a tag such as v0.2.0 is pushed, or by hand for an existing tag.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to release, such as v0.1.0'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      - name: Check that the tag matches the package version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [[ "$TAG" != "v$VERSION" ]]; then
+            echo "::error::The tag is $TAG, but package.json says $VERSION."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Take the release notes from the changelog
+        run: |
+          tr -d '\r' < CHANGELOG.md | awk -v heading="## [$VERSION]" '
+            /^## / { inside = index($0, heading) == 1; next }
+            inside { print }
+          ' > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has no notes under '## [$VERSION]'."
+            exit 1
+          fi
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      # VS Code needs a display.
+      - run: xvfb-run -a npm run test:vscode
+      - run: npx --yes @vscode/vsce@4.1.1 package --out "code-converter-$VERSION.vsix"
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" "code-converter-$VERSION.vsix" --verify-tag \
+            --title "Ternary ⇄ If-Else Converter $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
