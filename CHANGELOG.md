@@ -2,15 +2,11 @@
 
 All notable changes to the "Ternary ⇄ If-Else Converter" extension will be documented in this file.
 
-## [Added]
-- v0.0.1 Ternary ⇄ If-Else Converter
-- v0.0.2 Toggle Button + Granular level conversion
-    - Added Toggle Button To Enable And Disable Hover View
-    - Added Granular level conversion
-    - Complexity Support Increase
-    - Updated Error Handling
+## [0.1.0] - 2026-12-27
 
-## [Unreleased]
+### Added
+- Replace a ternary or if-else in the editor, with the Replace link in the hover or the Quick Fix and Refactor menus. The new code follows the file's indentation.
+- Tests that run the original and converted code and compare their behaviour, and checks inside the oldest supported and the current VS Code.
 
 ### Fixed
 - Conversions now cover the whole statement (`return`, assignment or declaration) and keep the original behaviour.
@@ -35,6 +31,10 @@ All notable changes to the "Ternary ⇄ If-Else Converter" extension will be doc
 - The status bar button and the toggle command, replaced by the setting. An earlier choice to enable or disable is not carried over.
 - The two copy commands in the command palette, which did nothing useful there.
 
-### Added
-- Replace a ternary or if-else in the editor, with the Replace link in the hover or the Quick Fix and Refactor menus. The new code follows the file's indentation.
-- Tests that run the original and converted code and compare their behaviour, and checks inside the oldest supported and the current VS Code.
+## [Added]
+- v0.0.1 Ternary ⇄ If-Else Converter
+- v0.0.2 Toggle Button + Granular level conversion
+    - Added Toggle Button To Enable And Disable Hover View
+    - Added Granular level conversion
+    - Complexity Support Increase
+    - Updated Error Handling
