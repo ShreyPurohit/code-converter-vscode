@@ -16,12 +16,22 @@ All notable changes to the "Ternary ⇄ If-Else Converter" extension will be doc
 - Conversions now cover the whole statement (`return`, assignment or declaration) and keep the original behaviour.
 - Conditions and branches get parentheses where they are needed, and strings are no longer re-indented.
 - Code that cannot be converted safely is declined with a reason instead of producing invalid code.
-- Toggling the converter no longer changes the `editor.hover.enabled` setting.
+- The extension no longer changes the `editor.hover.enabled` setting.
 - Hovers no longer wait 100 ms, and repeated hovers no longer hang.
+- Files with decorators, `<Type>value` assertions or a syntax error elsewhere now work.
+- Copy links work when the code contains an unmatched parenthesis.
 
 ### Changed
 - A ternary inside a larger expression, such as JSX or a function call, is shown as a preview without a copy link.
-- An if-else that cannot be converted is explained only when hovering its condition.
+- The converter is on by default. Turn it off with the new `ternary-visualizer.enabled` setting, also per language.
+- Hovers appear on the condition and on `?`, `:`, `if` and `else`, not on code inside the branches.
+- An if-else that cannot be converted is explained only when hovering its `if` or `else`.
+- Hovers also work in unsaved files.
+- The parser loads on the first hover instead of at startup.
+
+### Removed
+- The status bar button and the toggle command, replaced by the setting. An earlier choice to enable or disable is not carried over.
+- The two copy commands in the command palette, which did nothing useful there.
 
 ### Added
 - Tests that run the original and converted code and compare their behaviour.

@@ -1,7 +1,7 @@
 {
   "name": "code-converter",
   "displayName": "Ternary ⇄ If-Else Converter",
-  "description": "Visualize and optimize conditional expressions with ease.",
+  "description": "Hover a ternary or if-else to see it the other way round. Copy the result only when it is safe to paste. For JavaScript, TypeScript, JSX and TSX.",
   "version": "0.0.2",
   "icon": "/assets/icon.png",
   "publisher": "iamshreydxv",
@@ -9,7 +9,6 @@
     "vscode": "^1.54.0"
   },
   "categories": [
-    "Formatters",
     "Programming Languages",
     "Other"
   ],
@@ -24,7 +23,7 @@
     "color": "#28B463",
     "theme": "light"
   },
-  "qna": "https://github.com/ShreyPurohit/code-converter-vscode/discussions",
+  "qna": "https://github.com/ShreyPurohit/code-converter-vscode/issues",
   "activationEvents": [
     "onLanguage:javascript",
     "onLanguage:typescript",
@@ -33,43 +32,36 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
-    "commands": [
-      {
-        "command": "ternary-visualizer.toggleConverter",
-        "title": "Toggle Ternary/If-Else Converter"
-      },
-      {
-        "command": "ternary-visualizer.copyIfElse",
-        "title": "Copy as If-Else"
-      },
-      {
-        "command": "ternary-visualizer.copyTernary",
-        "title": "Copy as Ternary"
+    "configuration": {
+      "title": "Ternary ⇄ If-Else Converter",
+      "properties": {
+        "ternary-visualizer.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "language-overridable",
+          "description": "Show the converted code when hovering a ternary or if-else."
+        }
       }
-    ]
+    }
   },
   "license": "MIT",
   "keywords": [
-    "code-converter",
     "ternary",
     "if-else",
+    "ternary to if else",
+    "if else to ternary",
+    "nested ternary",
     "conditional",
     "javascript",
     "typescript",
     "react",
-    "code-transformation",
-    "refactoring",
-    "productivity",
-    "developer-tools",
-    "code-quality",
-    "code-formatter",
-    "vscode-extension",
+    "jsx",
+    "tsx",
     "hover-preview",
-    "code-optimization",
-    "static-analysis",
-    "clean-code",
+    "refactoring",
     "readability",
-    "debugging"
+    "clean-code",
+    "code-converter"
   ],
   "repository": {
     "type": "git",
@@ -91,15 +83,13 @@
     "pretest": "npm run compile-tests && npm run compile",
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
-    "test": "node --test out/test/converters.test.js out/test/hover.test.js"
+    "test": "node --test out/test/converters.test.js out/test/finder.test.js out/test/hover.test.js"
   },
   "dependencies": {
-    "@babel/parser": "^7.x.x",
-    "@babel/traverse": "^7.x.x",
-    "@babel/types": "^7.x.x"
+    "@babel/parser": "^7.x.x"
   },
   "devDependencies": {
-    "@types/babel__traverse": "^7.20.6",
+    "@babel/types": "^7.29.20",
     "@types/node": "20.x",
     "@types/vscode": "^1.54.0",
     "@typescript-eslint/eslint-plugin": "^8.10.0",
