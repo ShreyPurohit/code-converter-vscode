@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import Module = require('node:module');
 import { test } from 'node:test';
 import type * as vscode from 'vscode';
-import { createDocument } from './support';
+import { createDocument, decodeLinkArguments } from './support';
 
 const commands = new Map<string, (...args: unknown[]) => unknown>();
 const providers: vscode.HoverProvider[] = [];
@@ -89,7 +89,7 @@ async function follow(hover: string, label: string): Promise<void> {
     // A Markdown link ends at the first unmatched parenthesis.
     const link = new RegExp(`\\[${label}\\]\\(command:([\\w.-]+)\\?([^()\\s]*)\\)`).exec(hover);
     assert.ok(link, hover);
-    await commands.get(link[1])!(...JSON.parse(decodeURIComponent(link[2])));
+    await commands.get(link[1])!(...decodeLinkArguments(link[2]));
 }
 
 async function hoverAt(marked: string, isCancellationRequested = false): Promise<string> {
@@ -129,6 +129,11 @@ test('the copy link carries the exact code, whatever it contains', async () => {
     const hover = await hoverAt('if (¦a) { f(")", "\\"", `(`); } else { g("]("); }');
     await follow(hover, 'Copy To Clipboard');
     assert.deepEqual(clipboard, ['a ? f(")", "\\"", `(`) : g("](");']);
+});
+
+test('copied code keeps text that looks like an escape', async () => {
+    await follow(await hoverAt('if (¦a) { f("x%20y"); } else { g("%28"); }'), 'Copy To Clipboard');
+    assert.equal(clipboard.pop(), 'a ? f("x%20y") : g("%28");');
 });
 
 test('concurrent hovers all finish, each with its own result', { timeout: 2000 }, async () => {

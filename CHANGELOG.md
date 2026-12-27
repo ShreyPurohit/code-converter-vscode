@@ -2,6 +2,12 @@
 
 All notable changes to the "Ternary ⇄ If-Else Converter" extension will be documented in this file.
 
+## [0.1.1] - 2026-12-27
+
+### Fixed
+- The Replace link in the hover works for files on disk. It always said that the code had changed on Windows, and in folders with special characters elsewhere.
+- Copy To Clipboard keeps text such as `%20` in your code as it is.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

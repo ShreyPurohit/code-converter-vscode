@@ -36,10 +36,23 @@ export async function convertAt(direction: 'if' | 'ternary', marked: string, opt
 
 let documentCount = 0;
 
+/** Decodes the arguments of a command link exactly as VS Code does when it is clicked. */
+export function decodeLinkArguments(query: string): unknown[] {
+    const once = decodeURIComponent(query);
+    let args: unknown;
+    try {
+        args = JSON.parse(decodeURIComponent(once));
+    } catch {
+        args = JSON.parse(once);
+    }
+    return Array.isArray(args) ? args : [args];
+}
+
 export function createDocument(text: string, languageId = 'typescriptreact'): vscode.TextDocument {
     return {
         languageId,
-        uri: `file:///subject-${++documentCount}.tsx`,
+        // Windows paths contain an escaped colon.
+        uri: `file:///e%3A/subject-${++documentCount}.tsx`,
         version: 1,
         getText: () => text,
         positionAt(offset: number) {
