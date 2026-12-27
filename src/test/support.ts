@@ -1,9 +1,9 @@
 import * as ts from 'typescript';
 import type * as vscode from 'vscode';
-import type { Conversion, ConversionTarget } from '../converters/conversion';
+import type { Conversion } from '../converters/conversion';
 import { IfElseToTernaryConverter } from '../converters/IfElseToTernaryConverter';
 import { TernaryToIfElseConverter } from '../converters/TernaryToIfElseConverter';
-import { ASTParser } from '../utils/AstParser';
+import { ConditionalFinder } from '../utils/ConditionalFinder';
 
 const PREFIX = 'async function subject() {';
 const SUFFIX = '\n}';
@@ -16,34 +16,24 @@ export interface Converted {
     after: string | null;
 }
 
-/** Converts the innermost matching node at the `¦` marker. The code is treated as a function body. */
-export function convertAt(direction: 'if' | 'ternary', marked: string): Converted {
+/** Converts the conditional at the `¦` marker. The code is treated as a function body. */
+export async function convertAt(direction: 'if' | 'ternary', marked: string, languageId?: string): Promise<Converted> {
     const source = PREFIX + marked.replace('¦', '') + SUFFIX;
-    const target = findTarget(direction, source, PREFIX.length + marked.indexOf('¦'));
-    if (!target) { throw new Error(`Nothing to convert in: ${marked}`); }
+    const found = await new ConditionalFinder().find(source, languageId ?? languageOf(source), PREFIX.length + marked.indexOf('¦'));
+    const expected = direction === 'if' ? 'IfStatement' : 'ConditionalExpression';
+    if (found?.target.ancestry[0].type !== expected) { throw new Error(`Nothing to convert in: ${marked}`); }
 
     const converter = direction === 'if' ? new IfElseToTernaryConverter() : new TernaryToIfElseConverter();
-    const conversion = converter.convert(target);
+    const conversion = converter.convert(found.target);
     const after = conversion.kind === 'replacement'
         ? source.slice(0, conversion.start) + conversion.code + source.slice(conversion.end)
         : null;
     return { conversion, before: source, after };
 }
 
-export function findTarget(direction: 'if' | 'ternary', source: string, offset: number): ConversionTarget | null {
-    const document = createDocument(source);
-    return new ASTParser().findAtPosition(
-        direction === 'if' ? 'IfStatement' : 'ConditionalExpression',
-        document.positionAt(offset), document, { isCancellationRequested: false } as vscode.CancellationToken
-    );
-}
-
-let documentCount = 0;
-
-export function createDocument(text: string, uri = `file:///subject-${++documentCount}.tsx`): vscode.TextDocument {
+export function createDocument(text: string, languageId = 'typescriptreact'): vscode.TextDocument {
     return {
-        uri: { toString: () => uri },
-        version: 1,
+        languageId,
         getText: () => text,
         positionAt(offset: number) {
             const lines = text.slice(0, offset).split('\n');
@@ -51,10 +41,6 @@ export function createDocument(text: string, uri = `file:///subject-${++document
         },
         offsetAt({ line, character }: vscode.Position) {
             return text.split('\n').slice(0, line).reduce((sum, value) => sum + value.length + 1, character);
-        },
-        getWordRangeAtPosition({ line, character }: vscode.Position) {
-            const row = text.split('\n')[line];
-            return /\w/.test(row.slice(Math.max(character - 1, 0), character + 1)) ? {} : undefined;
         }
     } as unknown as vscode.TextDocument;
 }
@@ -95,8 +81,13 @@ export async function observe(source: string): Promise<string[]> {
 
 function transpile(source: string): ts.TranspileOutput {
     return ts.transpileModule(source, {
-        fileName: /<\w+>\(/.test(source) ? 'subject.ts' : 'subject.tsx',
+        fileName: languageOf(source) === 'typescript' ? 'subject.ts' : 'subject.tsx',
         reportDiagnostics: true,
         compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, jsxFactory: 'h', removeComments: true }
     });
+}
+
+/** Generic arrow functions and `<Type>value` assertions are only valid without JSX. */
+function languageOf(source: string): string {
+    return /<\w+>[(\w]/.test(source) && !source.includes('</') ? 'typescript' : 'typescriptreact';
 }

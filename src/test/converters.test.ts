@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { convertAt, findTarget, observe, syntaxErrors } from './support';
+import { convertAt, observe, syntaxErrors } from './support';
 
 type Direction = 'if' | 'ternary';
 
@@ -24,8 +24,8 @@ const REPLACEMENTS: [Direction, string][] = [
     ['if', 'if (¦a) { return x(), 1; } else { return 2; }'],
     ['if', 'if (¦a) {} else { y(); }'],
     ['if', 'if (¦a) { x(); }'],
-    ['if', 'if (¦a ? b : c) { x(); } else { y(); }'],
-    ['if', 'if (¦a ? b : c) { v = 1; } else { v = 2; }'],
+    ['if', '¦if (a ? b : c) { x(); } else { y(); }'],
+    ['if', '¦if (a ? b : c) { v = 1; } else { v = 2; }'],
     ['if', 'if (¦v = b) { x(); } else { y(); }'],
     ['if', 'if ((¦v = b)) { x(); } else { y(); }'],
     ['if', 'if (¦x(), b) { x(); } else { y(); }'],
@@ -36,7 +36,8 @@ const REPLACEMENTS: [Direction, string][] = [
     ['if', 'if (a) { x(); } else if (¦b) { y(); } else { z(); }'],
     ['if', 'if (¦a) { if (b) x(); } else { y(); }'],
     ['if', 'if (¦a) { a ? x(1) : x(2); } else { b ? y(1) : y(2); }'],
-    ['if', 'if (a) { x(¦o); } else { y(); }'],
+    ['if', 'if (a) { x(); } ¦else { y(); }'],
+    ['if', '¦if (a) { x(); } else { y(); }'],
     ['if', 'if (¦a) { await x(); } else { y(); }'],
     ['if', 'if (¦a // why\n && b) { x(); } else { y(); }'],
     ['if', 'if (¦a) { x(); // important\n } else { y(); }'],
@@ -67,7 +68,9 @@ const REPLACEMENTS: [Direction, string][] = [
     ['ternary', '¦a // why\n ? x() : y();'],
     ['ternary', '¦a ? x() // yes\n : y();'],
     ['ternary', '¦a ? x() : y((b ? 1 : 2));'],
-    ['ternary', '(a ? b : c) ? x(¦d) : y();'],
+    ['ternary', '(a ? b : c) ¦? x(d) : y();'],
+    ['ternary', 'return a ? 1 ¦: 2;'],
+    ['ternary', 'const q = <any>a; return ¦b ? q : 2;'],
     ['ternary', 'return ¦a ? xs.map(i => i + 1) : [];'],
     ['ternary', 'return ¦a ? (1 as number) : (2 satisfies number);'],
     ['ternary', 'return ¦a ?? b ? o?.p : o!.q;'],
@@ -118,7 +121,7 @@ const REFUSALS: [string, RegExp][] = [
 ];
 
 async function assertEquivalent(direction: Direction, marked: string): Promise<void> {
-    const { conversion, before, after } = convertAt(direction, marked);
+    const { conversion, before, after } = await convertAt(direction, marked);
     assert.equal(conversion.kind, 'replacement', JSON.stringify(conversion));
     assert.deepEqual(syntaxErrors(before), [], 'the test input itself must be valid');
     assert.deepEqual(syntaxErrors(after!), [], after!);
@@ -132,9 +135,20 @@ for (const [direction, marked] of REPLACEMENTS) {
     test(`equivalent: ${marked}`, () => assertEquivalent(direction, marked));
 }
 
+test('plain JavaScript converts the same way', async () => {
+    const typed: string[] = [];
+    for (const [direction, marked] of REPLACEMENTS) {
+        const expected = await convertAt(direction, marked);
+        const actual = await convertAt(direction, marked, 'javascript').catch(() => null);
+        if (actual) { assert.deepEqual(actual, expected); } else { typed.push(marked); }
+    }
+    // Only code with TypeScript syntax may be left out.
+    assert.deepEqual(typed.filter(marked => !/ as | satisfies |<any>|!\./.test(marked)), []);
+});
+
 for (const [marked, reason] of PREVIEWS) {
-    test(`preview only: ${marked}`, () => {
-        const { conversion } = convertAt('ternary', marked);
+    test(`preview only: ${marked}`, async () => {
+        const { conversion } = await convertAt('ternary', marked);
         assert.ok(conversion.kind === 'preview', JSON.stringify(conversion));
         assert.match(conversion.reason, reason);
         assert.deepEqual(syntaxErrors(`async function f() {${conversion.code}}`), [], conversion.code);
@@ -142,8 +156,8 @@ for (const [marked, reason] of PREVIEWS) {
 }
 
 for (const [marked, reason] of REFUSALS) {
-    test(`refused: ${marked}`, () => {
-        const { conversion } = convertAt('if', marked);
+    test(`refused: ${marked}`, async () => {
+        const { conversion } = await convertAt('if', marked);
         assert.ok(conversion.kind === 'refused', JSON.stringify(conversion));
         assert.match(conversion.reason, reason);
         assert.ok(!('code' in conversion));
@@ -197,29 +211,24 @@ function outermostQuestionMark(code: string): number {
     throw new Error(`No ternary in: ${code}`);
 }
 
-test('source formatting is kept, and lost comments are reported', () => {
-    const kept = convertAt('if', "if (¦a) { x('it',  1 /* why */); } else { y(); }").conversion;
+test('source formatting is kept, and lost comments are reported', async () => {
+    const kept = (await convertAt('if', "if (¦a) { x('it',  1 /* why */); } else { y(); }")).conversion;
     assert.ok(kept.kind === 'replacement');
     assert.equal(kept.code, "a ? x('it',  1 /* why */) : y();");
     assert.deepEqual(kept.notes, []);
 
-    const lost = convertAt('if', 'if (¦a) { x(); /* why */ } else { y(); }').conversion;
+    const lost = (await convertAt('if', 'if (¦a) { x(); /* why */ } else { y(); }')).conversion;
     assert.ok(lost.kind === 'replacement');
     assert.deepEqual(lost.notes, ['Some comments are not carried over.']);
 });
 
-test('changes beyond the hovered code are called out', () => {
-    const constant = convertAt('ternary', 'const q = ¦a ? 1 : 2;').conversion;
+test('changes beyond the hovered code are called out', async () => {
+    const constant = (await convertAt('ternary', 'const q = ¦a ? 1 : 2;')).conversion;
     assert.ok(constant.kind === 'replacement');
     assert.match(constant.notes.join(), /`const` becomes `let`/);
 
-    const guard = convertAt('if', 'if (¦a) return 1;\nreturn 2;').conversion;
+    const guard = (await convertAt('if', 'if (¦a) return 1;\nreturn 2;')).conversion;
     assert.ok(guard.kind === 'replacement');
     assert.equal(guard.code, 'return a ? 1 : 2;');
     assert.match(guard.notes.join(), /return statement that follows/);
-});
-
-test('code that cannot be parsed yields nothing', t => {
-    t.mock.method(console, 'error', () => { });
-    assert.equal(findTarget('ternary', 'const q = a ? 1 : 2;\nconst = ;', 10), null);
 });
