@@ -1,100 +1,97 @@
-import { ConditionalExpression, isConditionalExpression, isObjectExpression } from '@babel/types';
-import { BaseConverter } from './BaseConverter';
+import type { ConditionalExpression, Expression, Node } from '@babel/types';
+import { Conversion, ConversionTarget, findStatementList, parenthesize, SourceSlicer, startsLikeStatement } from './conversion';
 
-export class TernaryToIfElseConverter extends BaseConverter {
-    convert(node: ConditionalExpression): string {
-        return this.convertTernary(node);
-    }
+const INDENT = '    ';
 
-    private convertTernary(node: ConditionalExpression, indentLevel = 0): string {
-        if (isConditionalExpression(node.alternate)) {
-            return this.handleElseIfChain(node, indentLevel);
+/** A statement whose whole value is the ternary, so each branch can become its own statement. */
+interface Host {
+    statement: Node;
+    /** Code that has to come before the if. */
+    declaration: string;
+    /** Code in front of each branch's value. */
+    prefix: string;
+    notes: string[];
+}
+
+export class TernaryToIfElseConverter {
+    convert(target: ConversionTarget): Conversion {
+        const node = target.ancestry[0] as ConditionalExpression;
+        const slicer = new SourceSlicer(target);
+        const host = this.findHost(target, slicer);
+
+        if (!host) {
+            return {
+                kind: 'preview',
+                code: this.render(node, slicer, '', ''),
+                reason: this.explainPreview(target.ancestry[1])
+            };
         }
-        return this.handleNestedTernary(node, indentLevel);
+
+        const { start, end } = host.statement;
+        const code = host.declaration + this.render(node, slicer, host.prefix, ';');
+        return {
+            kind: 'replacement', code, start: start!, end: end!,
+            notes: [...host.notes, ...slicer.commentNotes(start!, end!)]
+        };
     }
 
-    private handleElseIfChain(node: ConditionalExpression, indentLevel: number): string {
-        const baseIndent = this.getIndentation(indentLevel);
-        const bodyIndent = this.getIndentation(indentLevel + 1);
-        let result = '';
+    private findHost({ ancestry }: ConversionTarget, slicer: SourceSlicer): Host | null {
+        const [node, parent, grandparent, greatGrandparent] = ancestry;
+        const plain = { declaration: '', notes: [] };
 
-        let currentNode: ConditionalExpression = node;
-        let isFirst = true;
+        if (parent?.type === 'ExpressionStatement') {
+            return { ...plain, statement: parent, prefix: '' };
+        }
+        if (parent?.type === 'ReturnStatement') {
+            return { ...plain, statement: parent, prefix: 'return ' };
+        }
+        // Other targets and operators read their left side before the test runs.
+        if (
+            parent?.type === 'AssignmentExpression' && parent.right === node && parent.operator === '=' &&
+            parent.left.type === 'Identifier' && grandparent?.type === 'ExpressionStatement'
+        ) {
+            return { ...plain, statement: grandparent, prefix: `${parent.left.name} = ` };
+        }
+        if (
+            parent?.type === 'VariableDeclarator' && parent.id.type === 'Identifier' &&
+            grandparent?.type === 'VariableDeclaration' && grandparent.declarations.length === 1 &&
+            (grandparent.kind === 'const' || grandparent.kind === 'let' || grandparent.kind === 'var') &&
+            findStatementList(grandparent, greatGrandparent)
+        ) {
+            const isConst = grandparent.kind === 'const';
+            return {
+                statement: grandparent,
+                declaration: `${isConst ? 'let' : grandparent.kind} ${slicer.take(parent.id)};\n`,
+                prefix: `${parent.id.name} = `,
+                notes: isConst ? ['`const` becomes `let`, because the value is assigned inside the branches. TypeScript may infer a wider type.'] : []
+            };
+        }
+        return null;
+    }
 
-        while (currentNode) {
-            const prefix = isFirst ? 'if' : '} else if';
-            result += `${baseIndent}${prefix} (${this.generateCode(currentNode.test)}) {\n`;
+    private explainPreview(parent: Node | undefined): string {
+        switch (parent?.type) {
+            case 'JSXExpressionContainer': return 'JSX cannot contain an if-else statement.';
+            case 'ConditionalExpression': return 'this is part of a larger ternary.';
+            default: return 'the ternary is part of a larger expression.';
+        }
+    }
 
-            const consequent = isConditionalExpression(currentNode.consequent)
-                ? this.convertTernary(currentNode.consequent, indentLevel + 1)
-                : `${bodyIndent}${this.processExpression(currentNode.consequent, indentLevel + 1)}`;
-            result += `${consequent}\n`;
-
-            if (!isConditionalExpression(currentNode.alternate)) {
-                result += `${baseIndent}} else {\n`;
-                result += `${bodyIndent}${this.processExpression(currentNode.alternate, indentLevel + 1)}\n`;
-                result += `${baseIndent}}`;
-                break;
+    private render(node: ConditionalExpression, slicer: SourceSlicer, prefix: string, suffix: string, indent = ''): string {
+        const renderBranch = (branch: Expression): string => {
+            if (branch.type === 'ConditionalExpression') {
+                return indent + INDENT + this.render(branch, slicer, prefix, suffix, indent + INDENT);
             }
+            // Lines after the first keep their own indentation: they may be inside a string.
+            const value = slicer.take(branch);
+            const needsParens = branch.type === 'SequenceExpression' || (prefix === '' && startsLikeStatement(value));
+            return `${indent}${INDENT}${prefix}${parenthesize(value, needsParens)}${suffix}`;
+        };
 
-            currentNode = currentNode.alternate;
-            isFirst = false;
-        }
-
-        return result;
-    }
-
-    private handleNestedTernary(node: ConditionalExpression, indentLevel: number): string {
-        const baseIndent = this.getIndentation(indentLevel);
-        const bodyIndent = this.getIndentation(indentLevel + 1);
-
-        let result = `${baseIndent}if (${this.generateCode(node.test)}) {\n`;
-
-        const consequent = isConditionalExpression(node.consequent)
-            ? this.convertTernary(node.consequent, indentLevel + 1)
-            : `${bodyIndent}${this.processExpression(node.consequent, indentLevel + 1)}`;
-        result += `${consequent}\n`;
-
-        result += `${baseIndent}} else {\n`;
-
-        const alternate = isConditionalExpression(node.alternate)
-            ? this.convertTernary(node.alternate, indentLevel + 1)
-            : `${bodyIndent}${this.processExpression(node.alternate, indentLevel + 1)}`;
-        result += `${alternate}\n`;
-
-        result += `${baseIndent}}`;
-
-        return result;
-    }
-
-    private processExpression(node: any, indentLevel: number): string {
-        if (isConditionalExpression(node)) {
-            return this.convertTernary(node, indentLevel);
-        }
-
-        const code = this.generateCode(node);
-        return this.formatExpression(code, indentLevel);
-    }
-
-    private formatExpression(code: string, indentLevel: number): string {
-        const lines = code.split('\n');
-        if (lines.length === 1) {
-            return code;
-        }
-
-        const baseIndent = this.getIndentation(indentLevel);
-        const contentIndent = this.getIndentation(indentLevel + 1);
-
-        return lines.map((line, index) => {
-            const trimmedLine = line.trim();
-            if (index === 0) {
-                return trimmedLine;
-            }
-            if (trimmedLine === '{' || trimmedLine === '}') {
-                return `${baseIndent}${trimmedLine}`;
-            }
-            return `${contentIndent}${trimmedLine}`;
-        }).join('\n');
+        const head = `if (${slicer.take(node.test)}) {\n${renderBranch(node.consequent)}\n${indent}} else `;
+        return node.alternate.type === 'ConditionalExpression'
+            ? head + this.render(node.alternate, slicer, prefix, suffix, indent)
+            : `${head}{\n${renderBranch(node.alternate)}\n${indent}}`;
     }
 }
 

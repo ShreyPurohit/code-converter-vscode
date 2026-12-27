@@ -1,10 +1,9 @@
-import * as vscode from 'vscode';
-import { File } from '@babel/types';
+import type { File } from '@babel/types';
 
 interface CacheEntry {
     ast: File;
     timestamp: number;
-    documentVersion: number;
+    source: string;
 }
 
 export class ASTCache {
@@ -12,7 +11,7 @@ export class ASTCache {
     private static readonly MAX_CACHE_SIZE = 5;
     private cache = new Map<string, CacheEntry>();
 
-    set(uri: string, ast: File, document: vscode.TextDocument): void {
+    set(uri: string, ast: File, source: string): void {
         if (this.cache.size >= ASTCache.MAX_CACHE_SIZE) {
             const oldestKey = Array.from(this.cache.entries())
                 .sort(([, a], [, b]) => a.timestamp - b.timestamp)[0][0];
@@ -22,16 +21,18 @@ export class ASTCache {
         this.cache.set(uri, {
             ast,
             timestamp: Date.now(),
-            documentVersion: document.version
+            source
         });
     }
 
-    get(uri: string, document: vscode.TextDocument): File | null {
+    get(uri: string, source: string): File | null {
         const entry = this.cache.get(uri);
         if (!entry) { return null; }
 
         const isExpired = Date.now() - entry.timestamp > ASTCache.CACHE_LIFETIME;
-        const isStale = document.version !== entry.documentVersion;
+        // Compare text, not versions: versions restart when a file is reopened, and converters
+        // slice the source by the tree's positions.
+        const isStale = source !== entry.source;
 
         if (isExpired || isStale) {
             this.cache.delete(uri);

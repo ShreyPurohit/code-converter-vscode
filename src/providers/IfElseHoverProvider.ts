@@ -1,56 +1,28 @@
-import * as vscode from 'vscode';
+import type { IfStatement } from '@babel/types';
+import type * as vscode from 'vscode';
 import { IfElseToTernaryConverter } from '../converters/IfElseToTernaryConverter';
 import { BaseHoverProvider } from './BaseHoverProvider';
 
 export class IfElseHoverProvider extends BaseHoverProvider {
-    private converter: IfElseToTernaryConverter;
-    private debouncedProvideHover: (
+    private converter = new IfElseToTernaryConverter();
+
+    provideHover(
         document: vscode.TextDocument,
         position: vscode.Position,
         token: vscode.CancellationToken
-    ) => Promise<vscode.Hover | null>;
+    ): vscode.Hover | null {
+        if (!document.getWordRangeAtPosition(position)) { return null; }
 
-    constructor(context: vscode.ExtensionContext) {
-        super(context);
-        this.converter = new IfElseToTernaryConverter();
-        this.debouncedProvideHover = this.debounce(this.processHover.bind(this));
-    }
+        const target = this.astParser.findAtPosition('IfStatement', position, document, token);
+        if (!target) { return null; }
+        if (!this.isConverterEnabled()) { return this.createEnableHover(); }
 
-    async provideHover(
-        document: vscode.TextDocument,
-        position: vscode.Position,
-        token: vscode.CancellationToken
-    ): Promise<vscode.Hover | null> {
-        return this.debouncedProvideHover(document, position, token);
-    }
+        const conversion = this.converter.convert(target);
+        // Explain a refusal on the condition only, not on every word inside a large body.
+        const { test } = target.ancestry[0] as IfStatement;
+        if (conversion.kind === 'refused' && document.offsetAt(position) > test.end!) { return null; }
 
-    private async processHover(
-        document: vscode.TextDocument,
-        position: vscode.Position,
-        token: vscode.CancellationToken
-    ): Promise<vscode.Hover | null> {
-        const range = document.getWordRangeAtPosition(position);
-        if (!range) { return null; }
-
-        const ifNode = await this.astParser.findIfStatementAtPosition(
-            document.getText(),
-            position,
-            document,
-            token
-        );
-
-        if (!ifNode) { return null; }
-
-        if (!this.isConverterEnabled()) {
-            return this.createHoverContent('', '', '');
-        }
-
-        const ternaryRepresentation = this.converter.convert(ifNode);
-        return this.createHoverContent(
-            'Ternary View:',
-            ternaryRepresentation,
-            'ternary-visualizer.copyTernary'
-        );
+        return this.createConversionHover('Ternary View:', conversion, 'ternary-visualizer.copyTernary');
     }
 }
 
