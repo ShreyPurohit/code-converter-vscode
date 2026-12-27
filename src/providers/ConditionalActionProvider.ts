@@ -57,8 +57,7 @@ export class ConditionalActionProvider implements vscode.CodeActionProvider {
 function indentUnitOf(document: vscode.TextDocument): string {
     const editor = vscode.window.visibleTextEditors.find(candidate => candidate.document === document);
     if (editor?.options.insertSpaces === false) { return '\t'; }
-    // Older versions of VS Code have no separate indent size.
-    const size = editor?.options.indentSize ?? editor?.options.tabSize;
+    const size = editor?.options.indentSize;
     return ' '.repeat(typeof size === 'number' ? size : 4);
 }
 

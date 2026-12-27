@@ -170,7 +170,7 @@ two\`;
 });
 
 test('the action uses the indent size of the editor', async () => {
-    const [{ result }] = await actionsAt('{\n  const q = ¦a ? (b ? 1 : 2) : 3;\n}', { insertSpaces: true, tabSize: 2 });
+    const [{ result }] = await actionsAt('{\n  const q = ¦a ? (b ? 1 : 2) : 3;\n}', { insertSpaces: true, tabSize: 2, indentSize: 2 });
     assert.equal(result, `{
   let q;
   if (a) {

@@ -31,6 +31,8 @@ async function main() {
     sourcemap: !production,
     sourcesContent: false,
     platform: 'node',
+    // The Node version in the oldest supported VS Code (engines in package.json).
+    target: 'node22',
     outfile: 'dist/extension.js',
     external: [
       'vscode'
