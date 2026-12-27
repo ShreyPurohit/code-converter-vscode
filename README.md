@@ -81,7 +81,7 @@ Set `ternary-visualizer.enabled` to `false` in your settings. You can also turn 
 
 ## Supported languages
 
-JavaScript, TypeScript, JavaScript React and TypeScript React.
+JavaScript, TypeScript, JavaScript React and TypeScript React. Requires VS Code 1.104 or newer.
 
 ## No hover?
 
