@@ -88,19 +88,17 @@
     "package": "npm run check-types && npm run lint && node esbuild.js --production",
     "compile-tests": "tsc -p . --outDir out",
     "watch-tests": "tsc -p . -w --outDir out",
-    "pretest": "npm run compile-tests && npm run compile && npm run lint",
+    "pretest": "npm run compile-tests && npm run compile",
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
-    "test": "vscode-test"
+    "test": "node --test out/test/converters.test.js out/test/hover.test.js"
   },
   "dependencies": {
     "@babel/parser": "^7.x.x",
     "@babel/traverse": "^7.x.x",
-    "@babel/generator": "^7.x.x",
     "@babel/types": "^7.x.x"
   },
   "devDependencies": {
-    "@types/babel__generator": "^7.6.8",
     "@types/babel__traverse": "^7.20.6",
     "@types/node": "20.x",
     "@types/vscode": "^1.54.0",

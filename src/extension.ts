@@ -13,11 +13,6 @@ export function activate(context: vscode.ExtensionContext) {
     statusBarItem.text = isEnabled ? 'Disable Converter' : 'Enable Converter';
   };
 
-  const refreshHover = async () => {
-    await vscode.workspace.getConfiguration().update('editor.hover.enabled', false, true);
-    await vscode.workspace.getConfiguration().update('editor.hover.enabled', true, true);
-  };
-
   const copyToClipboard = (code: string) => {
     vscode.env.clipboard.writeText(code);
     vscode.window.showInformationMessage('Copied to Clipboard!');
@@ -37,7 +32,6 @@ export function activate(context: vscode.ExtensionContext) {
       const currentState = context.globalState.get(CONVERTER_STATE_KEY, false);
       await context.globalState.update(CONVERTER_STATE_KEY, !currentState);
       updateStatusBar(!currentState);
-      await refreshHover();
     }),
     vscode.commands.registerCommand('ternary-visualizer.copyIfElse', copyToClipboard),
     vscode.commands.registerCommand('ternary-visualizer.copyTernary', copyToClipboard),

@@ -1,14 +1,15 @@
 import { parse } from '@babel/parser';
-import traverse from '@babel/traverse';
-import type { ConditionalExpression, IfStatement, Node, File } from '@babel/types';
-import * as vscode from 'vscode';
+import traverse, { type NodePath } from '@babel/traverse';
+import type { Node, File } from '@babel/types';
+import type * as vscode from 'vscode';
+import type { ConversionTarget } from '../converters/conversion';
 import { ASTCache } from './Cache';
 
 export class ASTParser {
     private cache = new ASTCache();
 
     private parseCode(code: string, document: vscode.TextDocument): File {
-        const cachedAST = this.cache.get(document.uri.toString(), document);
+        const cachedAST = this.cache.get(document.uri.toString(), code);
         if (cachedAST) {
             return cachedAST;
         }
@@ -18,7 +19,7 @@ export class ASTParser {
             plugins: ['typescript', 'jsx'],
         });
 
-        this.cache.set(document.uri.toString(), ast, document);
+        this.cache.set(document.uri.toString(), ast, code);
         return ast;
     }
 
@@ -38,64 +39,29 @@ export class ASTParser {
         return true;
     }
 
-    async findTernaryAtPosition(
-        code: string,
+    /** Finds the innermost node of the given type around the position. */
+    findAtPosition(
+        type: 'ConditionalExpression' | 'IfStatement',
         position: vscode.Position,
         document: vscode.TextDocument,
-        token?: vscode.CancellationToken
-    ): Promise<ConditionalExpression | null> {
+        token: vscode.CancellationToken
+    ): ConversionTarget | null {
+        if (token.isCancellationRequested) { return null; }
+
         try {
-            const ast = this.parseCode(code, document);
-            let foundNode: ConditionalExpression | null = null;
+            const source = document.getText();
+            const ast = this.parseCode(source, document);
+            let ancestry: Node[] | null = null;
 
             traverse(ast, {
-                ConditionalExpression: path => {
-                    if (token?.isCancellationRequested) {
-                        path.stop();
-                        return;
-                    }
-
+                [type]: (path: NodePath) => {
                     if (this.isPositionWithinNode(path.node, position)) {
-                        if (!foundNode || this.isPositionWithinNode(foundNode, position)) {
-                            foundNode = path.node;
-                        }
+                        ancestry = path.getAncestry().map(ancestor => ancestor.node);
                     }
                 }
             });
 
-            return foundNode;
-        } catch (error) {
-            console.error('Error parsing code:', error);
-            return null;
-        }
-    }
-
-    async findIfStatementAtPosition(
-        code: string,
-        position: vscode.Position,
-        document: vscode.TextDocument,
-        token?: vscode.CancellationToken
-    ): Promise<IfStatement | null> {
-        try {
-            const ast = this.parseCode(code, document);
-            let foundNode: IfStatement | null = null;
-
-            traverse(ast, {
-                IfStatement: path => {
-                    if (token?.isCancellationRequested) {
-                        path.stop();
-                        return;
-                    }
-
-                    if (this.isPositionWithinNode(path.node, position)) {
-                        if (!foundNode || this.isPositionWithinNode(foundNode, position)) {
-                            foundNode = path.node;
-                        }
-                    }
-                }
-            });
-
-            return foundNode;
+            return ancestry && { ancestry, source, comments: ast.comments ?? [] };
         } catch (error) {
             console.error('Error parsing code:', error);
             return null;

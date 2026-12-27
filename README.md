@@ -107,7 +107,8 @@ This extension supports the following languages:
 - Use your IDE's linting tools to check for syntax errors
 
 #### 3. Complex Nested Structures
-- While both converters support nested structures, extremely complex cases might need to be broken down
+- An `if-else` is converted only when every branch is a single expression, or every branch returns a value. Otherwise, hover the condition to see why
+- A ternary inside JSX, a function call or another larger expression is shown as a preview that cannot be copied
 - Consider splitting very complex conditions into smaller, more manageable parts
 
 ## More Examples To Try With:
@@ -123,14 +124,15 @@ This extension supports the following languages:
 const value = conditionA ? (conditionB ? 'B1' : 'B2') : 'A2';
 
 // Converts to:
+let value;
 if (conditionA) {
     if (conditionB) {
-        'B1';
+        value = 'B1';
     } else {
-        'B2';
+        value = 'B2';
     }
 } else {
-    'A2';
+    value = 'A2';
 }
 ```
 
@@ -146,13 +148,11 @@ function getStatus(conditionA: any) {
 
 // Converts to:
 if (conditionA) {
-    100 + 50
+    return 100 + 50;
+} else if (Math.random() > 0.5) {
+    return 'Random True';
 } else {
-    if (Math.random() > 0.5) {
-        'Random True'
-    } else {
-        'Random False'
-    }
+    return 'Random False';
 }
 ```
 
@@ -166,7 +166,7 @@ if (conditionA) {
     <Content data={data} />
 )}
 
-// Converts to:
+// Preview only, because JSX cannot contain an if-else statement:
 if (isLoading) {
     <Spinner />
 } else if (error) {
@@ -182,7 +182,7 @@ const obj2 = {
     key: conditionA ? (conditionB ? 'value1' : 'value2') : 'value3',
 }
 
-// Converts to:
+// Preview only, because the ternary is part of a larger expression:
 if (conditionA) {
     if (conditionB) {
         'value1'
@@ -211,11 +211,7 @@ if (hardCustomOccupancy && roomCustomOccupancy) {
 }
 
 // Converts to:
-hardCustomOccupancy && roomCustomOccupancy 
-    ? roomCustomOccupancy?.adult 
-    : setSelectionDetails 
-        ? condition ? valueA : valueB 
-        : valueC
+hardCustomOccupancy && roomCustomOccupancy ? roomCustomOccupancy?.adult : setSelectionDetails ? (condition ? valueA : valueB) : valueC;
 ```
 
 ## License:
