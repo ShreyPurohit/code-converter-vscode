@@ -12,8 +12,6 @@ vsc-extension-quickstart.md
 **/*.map
 **/*.ts
 **/.vscode-test.*
-assets/*.webp
 assets/hover-*.png
 .gitingestignore
-providers/**
 .github/**
