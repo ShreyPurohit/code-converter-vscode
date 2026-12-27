@@ -16,24 +16,31 @@ export interface Converted {
     after: string | null;
 }
 
+interface ConvertOptions { languageId?: string; indentUnit?: string }
+
 /** Converts the conditional at the `¦` marker. The code is treated as a function body. */
-export async function convertAt(direction: 'if' | 'ternary', marked: string, languageId?: string): Promise<Converted> {
+export async function convertAt(direction: 'if' | 'ternary', marked: string, options: ConvertOptions = {}): Promise<Converted> {
     const source = PREFIX + marked.replace('¦', '') + SUFFIX;
-    const found = await new ConditionalFinder().find(source, languageId ?? languageOf(source), PREFIX.length + marked.indexOf('¦'));
+    const found = await new ConditionalFinder().find(source, options.languageId ?? languageOf(source), PREFIX.length + marked.indexOf('¦'));
     const expected = direction === 'if' ? 'IfStatement' : 'ConditionalExpression';
     if (found?.target.ancestry[0].type !== expected) { throw new Error(`Nothing to convert in: ${marked}`); }
 
-    const converter = direction === 'if' ? new IfElseToTernaryConverter() : new TernaryToIfElseConverter();
-    const conversion = converter.convert(found.target);
+    const conversion = direction === 'if'
+        ? new IfElseToTernaryConverter().convert(found.target)
+        : new TernaryToIfElseConverter().convert(found.target, options.indentUnit);
     const after = conversion.kind === 'replacement'
         ? source.slice(0, conversion.start) + conversion.code + source.slice(conversion.end)
         : null;
     return { conversion, before: source, after };
 }
 
+let documentCount = 0;
+
 export function createDocument(text: string, languageId = 'typescriptreact'): vscode.TextDocument {
     return {
         languageId,
+        uri: `file:///subject-${++documentCount}.tsx`,
+        version: 1,
         getText: () => text,
         positionAt(offset: number) {
             const lines = text.slice(0, offset).split('\n');

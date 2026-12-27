@@ -177,8 +177,10 @@ function findTrigger(
         symbols.push(tokenBetween(':', consequent.end!, alternate!.start!));
     }
 
-    // Symbols go first and end early: in `a?b:c` the `?` touches both of its neighbours.
-    return symbols.find(span => span && span.start <= offset && offset < span.end)
+    // Symbols go first: in `a?b:c` the `?` touches both of its neighbours. The position right after
+    // a symbol counts only before a space; otherwise it belongs to the branch.
+    const isOnSymbol = ({ start, end }: Span) => start <= offset && (offset < end || (offset === end && /\s/.test(source[end])));
+    return symbols.find(span => span && isOnSymbol(span))
         ?? words.find(span => span && span.start <= offset && offset <= span.end)
         ?? null;
 }

@@ -85,8 +85,10 @@ export class IfElseToTernaryConverter {
             }
             return value;
         });
-        notes.push(...slicer.commentNotes(node.start!, end));
-        return { kind: 'replacement', code: `return ${code};`, start: node.start!, end, notes };
+        return {
+            kind: 'replacement', code: `return ${code};`, start: node.start!, end,
+            notes, losesComments: slicer.losesComments(node.start!, end)
+        };
     }
 
     private convertExpressions(target: ConversionTarget, tree: Tree, leaves: (Statement | null)[]): Conversion {
@@ -109,7 +111,7 @@ export class IfElseToTernaryConverter {
 
         return {
             kind: 'replacement', code: `${code};`, start: node.start!, end: node.end!,
-            notes: slicer.commentNotes(node.start!, node.end!)
+            notes: [], losesComments: slicer.losesComments(node.start!, node.end!)
         };
     }
 

@@ -10,7 +10,7 @@ export interface ConversionTarget {
 
 export type Conversion =
     /** Behaves the same as source[start, end) when put in its place. */
-    | { kind: 'replacement'; code: string; start: number; end: number; notes: string[] }
+    | { kind: 'replacement'; code: string; start: number; end: number; notes: string[]; losesComments: boolean }
     /** Shows the logic, but cannot stand in for the original code. */
     | { kind: 'preview'; code: string; reason: string }
     | { kind: 'refused'; reason: string };
@@ -29,14 +29,19 @@ export class SourceSlicer {
         return this.target.source.slice(node.start!, node.end!);
     }
 
-    /** Explains any comment in the range that no slice carried over. */
-    commentNotes(start: number, end: number): string[] {
-        const isLost = this.target.comments.some(comment =>
+    /** Whether the range has a comment that no slice carried over. */
+    losesComments(start: number, end: number): boolean {
+        return this.target.comments.some(comment =>
             comment.start! >= start && comment.end! <= end &&
             !this.taken.some(node => comment.start! >= node.start! && comment.end! <= node.end!)
         );
-        return isLost ? ['Some comments are not carried over.'] : [];
     }
+}
+
+/** The whitespace at the start of the line that holds the offset. */
+export function indentationAt(source: string, offset: number): string {
+    const lineStart = source.lastIndexOf('\n', offset - 1) + 1;
+    return /^[ \t]*/.exec(source.slice(lineStart, offset))![0];
 }
 
 export function parenthesize(code: string, needed: boolean): string {
