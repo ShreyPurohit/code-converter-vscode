@@ -1,7 +1,7 @@
 {
   "name": "code-converter",
   "displayName": "Ternary ⇄ If-Else Converter",
-  "description": "Hover a ternary or if-else to see it the other way round. Copy the result only when it is safe to paste. For JavaScript, TypeScript, JSX and TSX.",
+  "description": "Hover a ternary or if-else to see it the other way round. Replace your code only when it is safe to do so. For JavaScript, TypeScript, JSX and TSX.",
   "version": "0.0.2",
   "icon": "/assets/icon.png",
   "publisher": "iamshreydxv",
@@ -39,7 +39,7 @@
           "type": "boolean",
           "default": true,
           "scope": "language-overridable",
-          "description": "Show the converted code when hovering a ternary or if-else."
+          "description": "Show the converted code when hovering a ternary or if-else, and offer to replace it."
         }
       }
     }
@@ -83,7 +83,7 @@
     "pretest": "npm run compile-tests && npm run compile",
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
-    "test": "node --test out/test/converters.test.js out/test/finder.test.js out/test/hover.test.js"
+    "test": "node --test out/test/converters.test.js out/test/finder.test.js out/test/editor.test.js"
   },
   "dependencies": {
     "@babel/parser": "^7.x.x"

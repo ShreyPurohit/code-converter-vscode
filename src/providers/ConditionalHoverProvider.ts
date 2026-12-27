@@ -1,41 +1,35 @@
 import * as vscode from 'vscode';
 import type { Conversion } from '../converters/conversion';
-import { IfElseToTernaryConverter } from '../converters/IfElseToTernaryConverter';
-import { TernaryToIfElseConverter } from '../converters/TernaryToIfElseConverter';
-import { ConditionalFinder } from '../utils/ConditionalFinder';
+import type { DocumentConverter } from './DocumentConverter';
 
 export const COPY_COMMAND = 'ternary-visualizer.copy';
+export const REPLACE_COMMAND = 'ternary-visualizer.replace';
 
 export class ConditionalHoverProvider implements vscode.HoverProvider {
-    private readonly finder = new ConditionalFinder();
-    private readonly ternaryConverter = new TernaryToIfElseConverter();
-    private readonly ifElseConverter = new IfElseToTernaryConverter();
+    constructor(private readonly converter: DocumentConverter) { }
 
     async provideHover(
         document: vscode.TextDocument,
         position: vscode.Position,
         token: vscode.CancellationToken
     ): Promise<vscode.Hover | null> {
-        const isEnabled = vscode.workspace.getConfiguration('ternary-visualizer', document).get('enabled', true);
-        if (!isEnabled || token.isCancellationRequested) { return null; }
+        if (token.isCancellationRequested) { return null; }
 
-        const found = await this.finder.find(document.getText(), document.languageId, document.offsetAt(position));
-        if (!found || token.isCancellationRequested) { return null; }
+        const { version } = document;
+        const result = await this.converter.convert(document, position);
+        if (!result || token.isCancellationRequested) { return null; }
 
-        const { target, trigger } = found;
-        const [node] = target.ancestry;
-        const isIf = node.type === 'IfStatement';
-        const conversion = isIf ? this.ifElseConverter.convert(target) : this.ternaryConverter.convert(target);
+        const { from, conversion, trigger, isOnCondition } = result;
         // Most ordinary ifs have no ternary form, so say why only when the keyword itself is hovered.
-        if (isIf && conversion.kind === 'refused' && trigger.start === node.test.start) { return null; }
+        if (from === 'if-else' && conversion.kind === 'refused' && isOnCondition) { return null; }
 
-        const contents = this.describe(isIf ? 'Ternary View:' : 'If-Else View:', conversion);
-        const range = new vscode.Range(document.positionAt(trigger.start), document.positionAt(trigger.end));
-        return new vscode.Hover(contents, range);
+        const title = from === 'if-else' ? 'Ternary View:' : 'If-Else View:';
+        const replaceArgs = [document.uri.toString(), version, position.line, position.character];
+        return new vscode.Hover(this.describe(title, conversion, replaceArgs), trigger);
     }
 
-    /** Only code that can safely replace the original gets a copy link. */
-    private describe(title: string, conversion: Conversion): vscode.MarkdownString[] {
+    /** Only code that can safely replace the original gets links. */
+    private describe(title: string, conversion: Conversion, replaceArgs: unknown[]): vscode.MarkdownString[] {
         if (conversion.kind === 'refused') {
             return [new vscode.MarkdownString(`**${title}** not available. ${conversion.reason}`)];
         }
@@ -45,13 +39,20 @@ export class ConditionalHoverProvider implements vscode.HoverProvider {
             return [code, new vscode.MarkdownString(`Preview only: ${conversion.reason}`)];
         }
 
-        // encodeURIComponent keeps parentheses, and an unmatched one would end the Markdown link.
-        const args = encodeURIComponent(JSON.stringify(conversion.code)).replace(/\(/g, '%28').replace(/\)/g, '%29');
-        const copyLink = new vscode.MarkdownString(`[Copy To Clipboard](command:${COPY_COMMAND}?${args})`);
-        copyLink.isTrusted = true;
-        const notes = conversion.notes.length > 0 ? [new vscode.MarkdownString(conversion.notes.join(' '))] : [];
-        return [code, ...notes, copyLink];
+        const notes = [...conversion.notes, ...conversion.losesComments ? ['Some comments are not carried over.'] : []];
+        const links = new vscode.MarkdownString([
+            commandLink('Replace', REPLACE_COMMAND, replaceArgs),
+            commandLink('Copy To Clipboard', COPY_COMMAND, [conversion.code])
+        ].join(' | '));
+        links.isTrusted = true;
+        return [code, ...notes.length > 0 ? [new vscode.MarkdownString(notes.join(' '))] : [], links];
     }
+}
+
+function commandLink(label: string, command: string, args: unknown[]): string {
+    // encodeURIComponent keeps parentheses, and an unmatched one would end the Markdown link.
+    const query = encodeURIComponent(JSON.stringify(args)).replace(/\(/g, '%28').replace(/\)/g, '%29');
+    return `[${label}](command:${command}?${query})`;
 }
 
 /*

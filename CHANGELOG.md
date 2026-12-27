@@ -22,16 +22,17 @@ All notable changes to the "Ternary ⇄ If-Else Converter" extension will be doc
 - Copy links work when the code contains an unmatched parenthesis.
 
 ### Changed
-- A ternary inside a larger expression, such as JSX or a function call, is shown as a preview without a copy link.
+- A ternary inside a larger expression, such as JSX or a function call, is shown as a preview without links.
 - The converter is on by default. Turn it off with the new `ternary-visualizer.enabled` setting, also per language.
 - Hovers appear on the condition and on `?`, `:`, `if` and `else`, not on code inside the branches.
 - An if-else that cannot be converted is explained only when hovering its `if` or `else`.
 - Hovers also work in unsaved files.
-- The parser loads on the first hover instead of at startup.
+- The parser loads on first use instead of at startup.
 
 ### Removed
 - The status bar button and the toggle command, replaced by the setting. An earlier choice to enable or disable is not carried over.
 - The two copy commands in the command palette, which did nothing useful there.
 
 ### Added
+- Replace a ternary or if-else in the editor, with the Replace link in the hover or the Quick Fix and Refactor menus. The new code follows the file's indentation.
 - Tests that run the original and converted code and compare their behaviour.

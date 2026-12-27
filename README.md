@@ -1,6 +1,6 @@
 # Ternary ⇄ If-Else Converter
 
-Hover a ternary to read it as an `if-else`, or hover an `if-else` to read it as a ternary. When the result can safely replace your code, copy it with one click.
+Hover a ternary to read it as an `if-else`, or hover an `if-else` to read it as a ternary. When the result can safely replace your code, one click puts it in place.
 
 ![Hovering a ternary shows the if-else version](./assets/hover-ternary.png)
 
@@ -15,23 +15,26 @@ Code inside the branches stays quiet, so the hover does not get in the way while
 
 ![Hovering an if statement shows the ternary version](./assets/hover-if-else.png)
 
-The extension never edits your file. Click **Copy To Clipboard** and paste the result over the original statement.
+Click **Replace** to swap the code in your file, or **Copy To Clipboard** to use it elsewhere. Undo works as usual.
 
-## What can be copied
+You can also do it from the keyboard: put the cursor on one of the places above, open the Quick Fix menu (`Ctrl+.`, or `Cmd+.` on a Mac) and choose **Convert to if-else** or **Convert to ternary**. Your file only changes when you choose one of these.
+
+## What can be replaced
 
 | You hover | You get |
 | --- | --- |
-| A ternary that is returned, assigned, declared or used as a statement | The whole statement as an `if-else`, ready to copy |
-| A ternary inside JSX, a function call or another larger expression | A preview without a copy link, because an `if-else` cannot go there |
-| An `if-else` where every branch returns a value, assigns the same variable or is one expression | The ternary, ready to copy |
+| A ternary that is returned, assigned, declared or used as a statement | The whole statement as an `if-else`, ready to use |
+| A ternary inside JSX, a function call or another larger expression | A preview without links, because an `if-else` cannot go there |
+| An `if-else` where every branch returns a value, assigns the same variable or is one expression | The ternary, ready to use |
 | Any other `if-else` | The reason it cannot be converted, only when you hover the `if` or `else` |
 
 ![A ternary inside JSX is shown as a preview](./assets/hover-preview.png)
 
-Two things to know before pasting:
+Three things to know:
 
 - A `const` becomes a `let`, because the value is assigned inside the branches. TypeScript may infer a wider type.
-- The copied code is not indented to match the surrounding code. Your formatter can do that.
+- Comments between the branches can be lost. The hover and the menu tell you when that happens.
+- Replaced code follows your indentation. Copied code does not, so your formatter may need to fix it.
 
 ## Examples
 

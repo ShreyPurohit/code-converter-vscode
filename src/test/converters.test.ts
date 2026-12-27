@@ -120,8 +120,8 @@ const REFUSALS: [string, RegExp][] = [
     ['if (¦a) {} else {}', /empty/],
 ];
 
-async function assertEquivalent(direction: Direction, marked: string): Promise<void> {
-    const { conversion, before, after } = await convertAt(direction, marked);
+async function assertEquivalent(direction: Direction, marked: string, indentUnit?: string): Promise<void> {
+    const { conversion, before, after } = await convertAt(direction, marked, { indentUnit });
     assert.equal(conversion.kind, 'replacement', JSON.stringify(conversion));
     assert.deepEqual(syntaxErrors(before), [], 'the test input itself must be valid');
     assert.deepEqual(syntaxErrors(after!), [], after!);
@@ -132,14 +132,17 @@ async function assertEquivalent(direction: Direction, marked: string): Promise<v
 }
 
 for (const [direction, marked] of REPLACEMENTS) {
-    test(`equivalent: ${marked}`, () => assertEquivalent(direction, marked));
+    test(`equivalent: ${marked}`, async () => {
+        await assertEquivalent(direction, marked);
+        if (direction === 'ternary') { await assertEquivalent(direction, marked, '\t'); }
+    });
 }
 
 test('plain JavaScript converts the same way', async () => {
     const typed: string[] = [];
     for (const [direction, marked] of REPLACEMENTS) {
         const expected = await convertAt(direction, marked);
-        const actual = await convertAt(direction, marked, 'javascript').catch(() => null);
+        const actual = await convertAt(direction, marked, { languageId: 'javascript' }).catch(() => null);
         if (actual) { assert.deepEqual(actual, expected); } else { typed.push(marked); }
     }
     // Only code with TypeScript syntax may be left out.
@@ -215,11 +218,11 @@ test('source formatting is kept, and lost comments are reported', async () => {
     const kept = (await convertAt('if', "if (¦a) { x('it',  1 /* why */); } else { y(); }")).conversion;
     assert.ok(kept.kind === 'replacement');
     assert.equal(kept.code, "a ? x('it',  1 /* why */) : y();");
-    assert.deepEqual(kept.notes, []);
+    assert.equal(kept.losesComments, false);
 
     const lost = (await convertAt('if', 'if (¦a) { x(); /* why */ } else { y(); }')).conversion;
     assert.ok(lost.kind === 'replacement');
-    assert.deepEqual(lost.notes, ['Some comments are not carried over.']);
+    assert.equal(lost.losesComments, true);
 });
 
 test('changes beyond the hovered code are called out', async () => {
